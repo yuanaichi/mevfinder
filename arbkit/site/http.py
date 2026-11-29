@@ -24,12 +24,27 @@ def make_handler(store: Store):
             if os.environ.get("ARB_UI_LOG"):
                 super().log_message(format, *args)
 
+        def finish(self):
+            try:
+                super().finish()
+            finally:
+                for ch in store.chains.values():
+                    loc = getattr(ch, "_local", None)
+                    conn = getattr(loc, "conn", None) if loc is not None else None
+                    if conn is not None:
+                        try:
+                            conn.close()
+                        except Exception:
+                            pass
+                        loc.conn = None
+
         def end_headers(self):
-            if not self.path.startswith("/api/"):
+            raw_path = getattr(self, "path", "")
+            if raw_path and not raw_path.startswith("/api/"):
                 # CDN-friendly caching: versioned scripts/styles (?v=, changed on every deploy by
                 # seo.render) never change at a URL, so they cache for a year; images and icons for a day; anything
                 # else (unversioned files) revalidates so an edited file never shows stale
-                path = urlparse(self.path)
+                path = urlparse(raw_path)
                 if "v=" in path.query and path.path.endswith((".js", ".css")):
                     self.send_header("Cache-Control", "public, max-age=31536000, immutable")
                 elif path.path.endswith((".png", ".jpg", ".svg", ".ico", ".webmanifest")):

@@ -480,7 +480,7 @@ CSP_BASE = (
     "default-src 'self'; script-src 'self' {hashes} https://static.cloudflareinsights.com; "
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; "
     "img-src 'self' data:; connect-src 'self' https://cloudflareinsights.com; frame-ancestors 'none'; "
-    "base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests"
+    "base-uri 'self'; form-action 'self'; object-src 'none'"
 )
 
 

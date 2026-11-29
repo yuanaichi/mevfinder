@@ -438,7 +438,13 @@
         ["Network fee", `${esc(fee.total_fee_eth ?? tx.fee_native ?? "—")} ${esc(c.native_symbol || "")}${tx.fee_usd != null ? ` <span class="muted">≈ ${usd(tx.fee_usd)}</span>` : ""}`],
         tx.builder_tip_usd ? ["Tip to the block producer", usd(tx.builder_tip_usd)] : null,
         ["Built by", tx.block_builder_tag ? esc(tx.block_builder_tag) : `<span class="mono">${esc(short(tx.block_producer))}</span>`],
-        ["On the chain explorer", (c.explorer_tx || tx.explorer_url) ? `<a href="${esc(c.explorer_tx ? c.explorer_tx + tx.tx_hash : tx.explorer_url)}" target="_blank" rel="noopener">${esc(c.explorer_name || "Explorer")} ↗</a>` : "—"],
+        ["On the chain explorer", (() => {
+          const links = [];
+          if (c.explorer_tx || tx.explorer_url) links.push(`<a href="${esc(c.explorer_tx ? c.explorer_tx + tx.tx_hash : tx.explorer_url)}" target="_blank" rel="noopener">${esc(c.explorer_name || "Explorer")} ↗</a>`);
+          const phalconChain = { ethereum: "eth", base: "base", bsc: "bsc", arbitrum: "arbitrum", optimism: "optimism" }[state.chain];
+          if (phalconChain && tx.tx_hash) links.push(`<a href="${esc(`https://app.blocksec.com/phalcon/explorer/tx/${phalconChain}/${tx.tx_hash}`)}" target="_blank" rel="noopener">Phalcon ↗</a>`);
+          return links.length ? links.join(" · ") : "—";
+        })()],
       ])}</div></section>
       ${cycle ? `<div class="section"><h2>${ico("route")}Route</h2>${(tx.legs || []).length ? `<button class="play" id="replay" type="button">Replay</button>` : ""}</div><section class="card" id="route">${UI.orderChain(tx, state.chain)}${UI.cycleDiagram(tx.legs, profit) || `<p class="empty">The route is not available for this cycle.</p>`}</section>` : ""}
       ${tx.costs ? `<div class="section"><h2>${ico("gross")}Where the gross went</h2></div><section class="card">${UI.waterfall(tx.costs, c.fee_flow || {})}</section>` : ""}

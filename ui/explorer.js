@@ -155,7 +155,11 @@
     $("#tx-explorer").href = tx.explorer_url || "#"; $("#tx-raw").href = `/api/${state.chain}/tx/${hash}`;
     const status = ev.status == null ? "" : (ev.status === 1 ? `<span class="badge ok">success</span>` : `<span class="badge bad">reverted</span>`);
     $("#tx-overview").innerHTML = kv([
-      ["Transaction hash", `<span class="hash">${esc(tx.tx_hash)}</span>`],
+      ["Transaction hash", (() => {
+        const pc = { ethereum: "eth", base: "base", bsc: "bsc", arbitrum: "arbitrum", optimism: "optimism" }[state.chain];
+        const ph = pc && tx.tx_hash ? ` · <a href="${esc(`https://app.blocksec.com/phalcon/explorer/tx/${pc}/${tx.tx_hash}`)}" target="_blank" rel="noopener">Phalcon ↗</a>` : "";
+        return `<span class="hash">${esc(tx.tx_hash)}</span>${ph}`;
+      })()],
       ["Status", status || (tx.arb_class === "reverted" ? `<span class="badge bad">reverted</span>` : `<span class="badge ok">success</span>`)],
       ["Block", `${link(tx.block_number, "block", String(tx.block_number))} · position ${tx.tx_index}${tx.user_index_in_block != null ? ` (user tx #${tx.user_index_in_block})` : ""}${tx.slot_index_est != null ? ` · estimated flashblock ${tx.slot_index_est}` : ""}`],
       ["Timestamp", `${ts(tx.timestamp)} <span class="muted">(${age(tx.timestamp)})</span>`],
