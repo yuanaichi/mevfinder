@@ -606,6 +606,12 @@ async def measure_jit(scan: BlockScan, rows: list[dict]) -> None:
                 tip = builder_tip(trace, None, scan.miner)  # the provider's own transaction
                 r["builder_tip_wei"] = str(tip)
                 tips += tip
+        for r in (add_r, rem_r):
+            # A paired JIT add/remove leg is measured over both transactions together; a single-tx
+            # trace cycle on the remove leg otherwise counts the withdrawn principal as arb profit.
+            if r.get("assessment") != "not_arb" or r.get("is_arb"):
+                r["assessment"], r["is_arb"] = "not_arb", False
+                r["reasons"] = [*r.get("reasons", []), f"jit_liquidity_leg:{bundle_id}"]
         rem_r["jit"].update(
             result,
             bundle_fee_wei=sum(r["fees"]["total_fee_wei"] or 0 for r in (add_r, rem_r)),

@@ -349,3 +349,66 @@ def test_a_rebalance_chain_is_no_jit_bundle():
     txs = {i: {"from": r["tx_from"], "to": r["tx_to"]} for i, r in enumerate(rows)}
     annotate_block(SPEC, rows, {"number": 10}, receipts, txs)
     assert not any("jit" in r for r in rows)
+
+
+def test_measure_jit_downgrades_trace_supported_jit_legs_without_touching_normal_arbs():
+    import asyncio
+    from arbkit.scan.block import BlockScan, measure_jit, mev_type_of
+
+    add_row = _row(0, LP, BOT, [POOL_A], arb_class="lp_action", n_legs=0)
+    add_row["assessment"], add_row["is_arb"], add_row["reasons"] = "not_arb", False, []
+    add_row["fees"] = {"total_fee_wei": 100}
+    add_row["jit"] = {
+        "bundle_id": "jit-7-1",
+        "pool": POOL_A,
+        "add_tx_index": 0,
+        "remove_tx_index": 2,
+        "victims": [USER],
+        "role": "add",
+    }
+
+    rem_row = _row(2, LP, BOT, [POOL_A], arb_class="atomic_cycle", n_legs=4)
+    rem_row["assessment"], rem_row["is_arb"], rem_row["reasons"] = "trace_supported", True, []
+    rem_row["trigger_type"] = "backrun"
+    rem_row["fees"] = {"total_fee_wei": 200}
+    rem_row["jit"] = {
+        "bundle_id": "jit-7-1",
+        "pool": POOL_A,
+        "add_tx_index": 0,
+        "remove_tx_index": 2,
+        "victims": [USER],
+        "role": "remove",
+    }
+
+    normal_arb = _row(3, USER, "0x" + "99" * 20, [POOL_A], arb_class="atomic_cycle", n_legs=2)
+    normal_arb["assessment"], normal_arb["is_arb"], normal_arb["reasons"] = "trace_supported", True, []
+    normal_arb["trigger_type"] = "backrun"
+    normal_arb["fees"] = {"total_fee_wei": 150}
+
+    receipts = {
+        add_row["tx_hash"]: _receipt(0, []),
+        rem_row["tx_hash"]: _receipt(2, []),
+        normal_arb["tx_hash"]: _receipt(3, []),
+    }
+    scan = BlockScan(
+        spec=SPEC,
+        block={"number": "0x7", "miner": "0x" + "00" * 20},
+        by_hash=receipts,
+        resolver=None,
+        trace_rpc=None,
+        trace_mode="none",
+        trace_dir=None,
+        refresh=False,
+    )
+    rows = [add_row, rem_row, normal_arb]
+    asyncio.run(measure_jit(scan, rows))
+
+    assert rem_row["assessment"] == "not_arb"
+    assert rem_row["is_arb"] is False
+    assert "jit_liquidity_leg:jit-7-1" in rem_row["reasons"]
+    assert mev_type_of(rem_row) == "jit_liquidity"
+    assert mev_type_of(add_row) == "jit_liquidity"
+    # Normal atomic arb in the same block is completely untouched
+    assert normal_arb["assessment"] == "trace_supported"
+    assert normal_arb["is_arb"] is True
+    assert mev_type_of(normal_arb) == "atomic_backrun"
