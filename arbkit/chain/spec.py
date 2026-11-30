@@ -214,6 +214,7 @@ def load_chain(name: str) -> ChainSpec:
         declared_venues={
             str(k).lower(): {
                 "name": v.get("name", k),
+                "dex": v.get("dex"),
                 "members": [str(m).lower() for m in v.get("members", [])],
             }
             for k, v in cfg.get("declared_venues", {}).items()

@@ -493,8 +493,17 @@ def flag_trace_only_venues(spec: ChainSpec, row, tv, hints) -> None:
         | set(spec.pool_managers)
         | {spec.weth}
     )
+    dexes = list(row.get("dexes") or [])
+    for leg in tv.legs:
+        v = str(leg.venue).lower()
+        info = (spec.declared_venues or {}).get(v)
+        if info and info.get("dex") and info["dex"] not in dexes:
+            dexes.append(info["dex"])
+    if dexes != (row.get("dexes") or []):
+        row["dexes"] = dexes
     trace_only = sorted({str(leg.venue).lower() for leg in tv.legs} - registered)
     if trace_only:
+        row["trace_only_venues"] = trace_only
         row["reasons"] = [*row["reasons"], "trace_only_venue:" + ",".join(trace_only)]
 
 

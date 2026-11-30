@@ -341,6 +341,84 @@ class LiveChainData(ChainData):
     ) -> list[dict]:
         return self.operators_ranked(self._window(period, hours), sort)[offset : offset + limit]
 
+
+    def venues(self, hours: int | None = None, limit: int = 30) -> dict:
+        """Rank on-chain venues (registered and trace-only unknown venues) by real builder tip and net USD."""
+        import collections as _col
+
+        cutoff = self._window(None, hours)
+        where = f"WHERE {COUNTED_SQL} AND gross_usd IS NOT NULL AND net_usd IS NOT NULL"
+        params: list = []
+        if cutoff is not None:
+            where += " AND timestamp >= ?"
+            params.append(cutoff)
+        known_declared = self.spec.declared_venues or {}
+        known_quote = self.spec.quote_venues or {}
+        known_managers = {str(m).lower() for m in (self.spec.pool_managers or ())}
+        by_venue: dict[str, list] = _col.defaultdict(list)
+        unreg_set: set[str] = set()
+        for r in self.conn().execute(
+            f"SELECT timestamp, operator, gross_usd, net_usd, slim, full FROM rows {where}",
+            params,
+        ):
+            if r["gross_usd"] > 50_000:
+                continue
+            slim = json.loads(r["slim"]) if r["slim"] else {}
+            full = livedb.unpack(r["full"]) if r["full"] else {}
+            tr = full.get("trace") or {}
+            legs = tr.get("legs") or []
+            tip = float(slim.get("builder_tip_usd") or 0.0)
+            bld = slim.get("block_builder_tag") or "unknown"
+            op = (r["operator"] or "").lower()
+            hr = int(r["timestamp"] or 0) // 3600
+            trace_only = set(slim.get("trace_only_venues") or [])
+            if not trace_only:
+                for rsn in (full.get("reasons") or []):
+                    if isinstance(rsn, str) and rsn.startswith("trace_only_venue:"):
+                        trace_only.update(x.lower() for x in rsn.split(":", 1)[1].split(",") if x)
+            seen_v = {str(l.get("venue") or "").lower() for l in legs if l.get("venue")}
+            for v in seen_v:
+                by_venue[v].append((float(r["gross_usd"]), tip, float(r["net_usd"]), hr, op, bld))
+                if v in trace_only and v not in known_declared and v not in known_quote and v not in known_managers:
+                    unreg_set.add(v)
+
+        def summarize(v: str, arr: list) -> dict:
+            g = sum(x[0] for x in arr)
+            t = sum(x[1] for x in arr)
+            n = sum(x[2] for x in arr)
+            t5 = sum(x[2] for x in sorted(arr, key=lambda x: -x[2])[5:])
+            hrs = len({x[3] for x in arr})
+            ops = len({x[4] for x in arr})
+            blds = _col.Counter(x[5] for x in arr).most_common(3)
+            label = (
+                (known_declared.get(v) or {}).get("name")
+                or (known_quote.get(v) or {}).get("name")
+                or ("pool_manager" if v in known_managers else None)
+            )
+            return {
+                "venue": v,
+                "label": label,
+                "registered": v not in unreg_set,
+                "txs": len(arr),
+                "gross_usd": round(g, 2),
+                "tip_usd": round(t, 2),
+                "net_usd": round(n, 2),
+                "trim5_net_usd": round(t5, 2),
+                "retention_pct": round(n / g * 100, 1) if g else 0.0,
+                "active_hours": hrs,
+                "unique_bots": ops,
+                "top_builders": [{"builder": b, "txs": c} for b, c in blds],
+            }
+
+        all_items = sorted((summarize(v, arr) for v, arr in by_venue.items()), key=lambda x: -x["tip_usd"])
+        unreg_items = [x for x in all_items if not x["registered"]]
+        return {
+            "chain": self.name,
+            "hours": hours,
+            "unregistered_venues": unreg_items[:limit],
+            "top_venues": all_items[:limit],
+        }
+
     def families(self, public: bool = False) -> dict:
         def load():
             totals: dict[str, float] = {}

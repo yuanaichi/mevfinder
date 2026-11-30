@@ -90,6 +90,8 @@ stETH  = { address = "0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84", decimals = 18
 "0xc419e67388df0c0cfad15584fc5fc7e67a234c17" = { name = "Native NativeRFQPool V4 (RFQ market maker; docs.native.org addresses, 2026-10-31)" }
 "0x5d1a34369686ae59ac97ae4e1df5635ffda9ee7c" = { name = "Native NativeRFQPool V3 (RFQ market maker; docs.native.org addresses, 2026-10-31)" }
 "0x37305b1cd40574e4c5ce33f8e8306be057fd7341" = { name = "Maker LitePSM (DAI/USDC)", members = ["0xf6e72db5454dd049d0788e411b06cfaf16853042"] }
+"0x43f3c2464359f30025fa0374a0f080a7e24aafa8" = { name = "Swaap Vault (Prop AMM)", dex = "swaap_prop_amm" }
+"0x93bf01ce743579f928d30d05695824886bd5f37a" = { name = "Custom Pool 0x93bf01ce", dex = "custom_pool_0x93bf" }
 
 # Live follower settings.
 # log_range: newest blocks searched for an unknown singleton pool; seed_chunk: eth_getLogs span for the pool seed;

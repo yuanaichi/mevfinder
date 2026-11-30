@@ -144,6 +144,7 @@ PUBLIC_KEYS = (
     "slot_index_est",
     "user_index_in_block",
     "dexes",
+    "trace_only_venues",
     "n_legs",
 )
 

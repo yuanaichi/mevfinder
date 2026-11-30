@@ -105,6 +105,7 @@ SLIM_KEYS = (
     "snipe",
     "user_index_in_block",
     "dexes",
+    "trace_only_venues",
     "jit",
 )
 FEE_KEYS = (

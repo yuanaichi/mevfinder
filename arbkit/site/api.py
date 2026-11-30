@@ -170,6 +170,14 @@ def operators(store, chain, parts, query) -> Answer:
     }, 200
 
 
+def venues_endpoint(store, chain, parts, query) -> Answer:
+    if not hasattr(chain, "venues"):
+        return {"error": "venues ranking requires live store"}, 404
+    hours = window_hours(query) if query.get("window") else 24
+    limit = min(int(query.get("limit", 30)), 100)
+    return chain.venues(hours=hours, limit=limit), 200
+
+
 def families(store, chain, parts, query) -> Answer:
     result = chain.families(store.public)
     return (public_figures(result) if store.public else result), 200
@@ -239,6 +247,7 @@ CHAIN_ENDPOINTS: dict[tuple[int, str, str], Callable] = {
     (2, "operators", ""): operators,
     (2, "builders", ""): lambda store, chain, parts, query: (chain.builders(), 200),
     (2, "families", ""): families,
+    (2, "venues", ""): venues_endpoint,
     (2, "validation", ""): lambda store, chain, parts, query: (chain.validation(), 200),
     (2, "search", ""): search,
     (2, "scan", ""): scan,

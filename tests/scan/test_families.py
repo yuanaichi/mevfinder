@@ -412,3 +412,24 @@ def test_measure_jit_downgrades_trace_supported_jit_legs_without_touching_normal
     assert normal_arb["assessment"] == "trace_supported"
     assert normal_arb["is_arb"] is True
     assert mev_type_of(normal_arb) == "atomic_backrun"
+
+
+def test_flag_trace_only_venues_surfaces_declared_dex_and_unregistered_venues():
+    from types import SimpleNamespace
+    from arbkit.scan.trace import flag_trace_only_venues
+
+    swaap = "0x43f3c2464359f30025fa0374a0f080a7e24aafa8"
+    mystery = "0x9999999999999999999999999999999999999999"
+    spec = SimpleNamespace(
+        declared_venues={swaap: {"name": "Swaap Vault (Prop AMM)", "dex": "swaap_prop_amm", "members": []}},
+        quote_venues={},
+        venue_aliases={},
+        pool_managers=(),
+        weth=WETH,
+    )
+    tv = SimpleNamespace(legs=[SimpleNamespace(venue=swaap), SimpleNamespace(venue=mystery)])
+    row = {"is_arb": True, "assessment": "trace_supported", "dexes": ["uniswap_v3"], "reasons": []}
+    flag_trace_only_venues(spec, row, tv, hints={swaap})
+    assert row["dexes"] == ["uniswap_v3", "swaap_prop_amm"]
+    assert row["trace_only_venues"] == [mystery]
+    assert f"trace_only_venue:{mystery}" in row["reasons"]
